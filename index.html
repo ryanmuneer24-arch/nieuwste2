@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mijn dashboard</title>
+<style>
+:root{--bg:#f3f4f7;--card:#ffffff;--text:#1a1d23;--muted:#667085;--line:#e3e6ec;--accent:#2563eb;--accent-text:#ffffff;--soft:#eef3ff;--warn:#b42318;--ok:#067647}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1217;--card:#171c23;--text:#e9edf2;--muted:#9aa5b4;--line:#28313c;--accent:#5b8def;--accent-text:#0b1220;--soft:#1d2635;--warn:#ff8a80;--ok:#5fd39a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14.5px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+
+.dashboard{
+  max-width:1720px;
+  margin:0 auto;
+  padding:16px 20px 28px;
+  display:grid;
+  gap:14px;
+  grid-template-columns:1fr 1.15fr;
+  grid-template-areas:
+    "time time"
+    "weather bus"
+    "magister bus"
+    "save save";
+}
+@media (max-width:960px){
+  .dashboard{
+    grid-template-columns:1fr;
+    grid-template-areas:
+      "time"
+      "weather"
+      "magister"
+      "bus"
+      "save";
+  }
+}
+
+#card-time{grid-area:time;display:flex;align-items:baseline;justify-content:center;gap:18px;flex-wrap:wrap;padding:14px 18px}
+#weather{grid-area:weather}
+#magister-card{grid-area:magister;min-height:300px}
+#bus{grid-area:bus;min-height:420px}
+#save-bar{grid-area:save;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px}
+
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
+#time{font-size:clamp(2.2rem,3.4vw,3rem);font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1}
+#date{color:var(--muted);font-size:1rem;text-transform:capitalize}
+h2{margin:0 0 10px;font-size:1.05rem;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.muted{color:var(--muted)}.small{font-size:.82rem}
+.err{color:var(--warn)}.ok{color:var(--ok)}
+button,.btn{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--text);padding:6px 11px;border-radius:8px;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{border-color:var(--accent)}
+.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
+.icon{padding:6px 9px}
+input,select,textarea{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;min-width:0}
+input:focus,select:focus,textarea:focus,button:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.row>input,.row>select{flex:1 1 95px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px;align-items:center}
+.chip{padding:4px 10px;border-radius:999px;font-size:.84rem}
+.chip.on{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.x{border:none;background:none;color:var(--muted);padding:0 4px;font-size:1.05rem;line-height:1}
+.x:hover{color:var(--warn)}
+.toggle{display:inline-flex;align-items:center;gap:5px;font-size:.82rem;color:var(--muted);cursor:pointer;user-select:none}
+.toggle input{margin:0;cursor:pointer}
+
+/* Weer */
+.weather-top{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
+@media (max-width:600px){.weather-top{grid-template-columns:1fr}}
+.now{display:flex;align-items:center;gap:12px}
+.now .big{font-size:2.2rem;font-weight:700;line-height:1}
+.now .emoji{font-size:2.3rem;line-height:1}
+.advice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+@media (max-width:520px){.advice-grid{grid-template-columns:1fr}}
+.advice-item{background:var(--soft);border-radius:10px;padding:7px 10px;font-size:.84rem;display:flex;align-items:center;gap:8px}
+.advice-item .ico{font-size:1.2rem;line-height:1}
+.advice-item .lbl{color:var(--muted);font-size:.76rem;line-height:1.1}
+.advice-item .val{font-weight:600;line-height:1.2}
+.hours{display:flex;gap:7px;overflow-x:auto;padding:8px 0 2px}
+.hour{flex:0 0 auto;text-align:center;background:var(--soft);border-radius:10px;padding:6px 9px;min-width:58px}
+.days{width:100%;border-collapse:collapse}
+.days td{padding:4px;border-top:1px solid var(--line);font-size:.84rem}
+.days td:last-child{text-align:right}
+
+/* Magister */
+.mag-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.mag-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.sched-table{width:100%;border-collapse:collapse;margin-top:4px}
+.sched-table th{font-size:.78rem;color:var(--muted);text-align:left;font-weight:600;padding:4px}
+.sched-table td{padding:6px 4px;border-top:1px solid var(--line);vertical-align:middle;font-size:.9rem}
+.sched-table tr.current-lesson td{background:var(--soft)}
+.badge{display:inline-block;background:var(--soft);border-radius:6px;padding:2px 7px;font-size:.8rem;font-weight:600}
+.dur-pill{font-size:.8rem;color:var(--muted);white-space:nowrap}
+
+/* Bus */
+.bus-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+@media (max-width:720px){.bus-grid{grid-template-columns:1fr}}
+.station-box{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);min-width:0}
+.station-box h3{margin:0 0 8px;font-size:.95rem}
+table.dep{width:100%;border-collapse:collapse;background:var(--card);border-radius:8px;overflow:hidden}
+.dep th{font-size:.74rem;color:var(--muted);text-align:left;font-weight:600;padding:5px}
+.dep td{padding:7px 5px;border-top:1px solid var(--line);vertical-align:middle;font-size:.86rem}
+.line{display:inline-block;min-width:2.1em;text-align:center;background:var(--accent);color:var(--accent-text);border-radius:5px;padding:1px 6px;font-weight:700;font-size:.8rem}
+.late{color:var(--warn)}
+
+details{margin-top:10px}
+summary{cursor:pointer;color:var(--muted);font-size:.88rem;user-select:none}
+details.editor-box[open]{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+textarea{width:100%;min-height:58px;resize:vertical}
+label.l{display:block;margin:8px 0 3px;font-weight:600;font-size:.82rem}
+</style>
+</head>
+<body>
+<div class="dashboard">
+  <section id="card-time" aria-label="Tijd en datum">
+    <div id="time" aria-live="off">--:--:--</div>
+    <div id="date"></div>
+  </section>
+
+  <section id="weather">
+    <h2>
+      <span>Weer</span>
+      <button id="w-loc" class="primary small" type="button">📍 Mijn locatie</button>
+    </h2>
+    <div id="weather-body"><p class="muted small" style="margin:0">Weer laden…</p></div>
+  </section>
+
+  <section id="magister-card">
+    <h2>
+      <span>Magister</span>
+      <span class="mag-actions">
+        <label class="toggle" title="Schakelt na 19:00 automatisch over naar de volgende schooldag">
+          <input id="auto-day" type="checkbox" checked> Auto (19:00)
+        </label>
+        <a id="magister" class="btn primary small" href="https://accounts.magister.net" target="_blank" rel="noopener">Open Magister</a>
+        <button id="magister-set" class="icon small" title="Magister-adres van je school instellen" aria-label="Magister-adres instellen">⚙️</button>
+      </span>
+    </h2>
+    <div class="mag-bar">
+      <div id="day-tabs" class="chips" style="margin:0"></div>
+      <span id="day-status" class="small muted"></span>
+    </div>
+    <div id="sched-list"></div>
+    <details id="sched-add-details" class="editor-box">
+      <summary>Vak toevoegen</summary>
+      <form id="sched-form" style="margin-top:8px">
+        <div class="row" style="margin-bottom:8px">
+          <input id="s-subject" placeholder="Vak (bijv. Wiskunde)" aria-label="Vak" required>
+          <input id="s-room" placeholder="Lokaal (bijv. B204)" aria-label="Lokaal" style="flex:0 1 115px" required>
+        </div>
+        <div class="row">
+          <input id="s-start" type="time" value="08:30" aria-label="Starttijd" style="flex:0 1 110px" required>
+          <select id="s-dur-preset" aria-label="Duur kiezen" style="flex:0 1 120px">
+            <option value="40">40 min</option>
+            <option value="45">45 min</option>
+            <option value="50" selected>50 min</option>
+            <option value="60">60 min</option>
+            <option value="75">75 min</option>
+            <option value="80">80 min</option>
+            <option value="90">90 min</option>
+            <option value="100">100 min</option>
+            <option value="custom">Anders…</option>
+          </select>
+          <input id="s-dur-custom" type="number" min="5" max="360" step="5" value="50" placeholder="Min." aria-label="Eigen duur in minuten" style="flex:0 1 80px;display:none">
+          <button class="primary small" type="submit">+ Toevoegen</button>
+        </div>
+      </form>
+    </details>
+  </section>
+
+  <section id="bus">
+    <h2>
+      <span>Bus</span>
+      <button id="l-reload" class="small" type="button">↻ Ververs</button>
+    </h2>
+    <div id="l-chips" class="chips" style="margin:0 0 8px"></div>
+    <div id="f-row" class="row" style="margin:0 0 8px;display:none">
+      <input id="f-line" placeholder="Lijn (bijv. 166)" aria-label="Lijnfilter" style="flex:1 1 95px">
+      <input id="f-dest" placeholder="Richting (optioneel)" aria-label="Richtingfilter">
+    </div>
+    <div id="l-body"></div>
+    <div class="row" style="margin-top:8px">
+      <a id="l-open" class="btn small" target="_blank" rel="noopener" href="#" style="display:none">↗ Open bron</a>
+      <span id="l-note" class="small muted"></span>
+    </div>
+    <details class="editor-box">
+      <summary>Live OVapi-halte toevoegen (TPC-codes)</summary>
+      <form id="l-form" class="row" style="margin-top:8px">
+        <input id="l-tpcs" placeholder="TPC-codes (bijv. 52580101,52580102)" aria-label="TPC-codes" required>
+        <input id="l-name" placeholder="Naam (optioneel)" aria-label="Naam van de halte" style="flex:0 1 140px">
+        <button class="primary small" type="submit">Opslaan</button>
+      </form>
+    </details>
+  </section>
+
+  <section id="save-bar" aria-label="Gegevens bewaren">
+    <span id="save-status" class="small muted">Alles wordt automatisch opgeslagen in deze browser.</span>
+    <span class="row">
+      <button id="export-btn" class="small" type="button">💾 Backup opslaan</button>
+      <button id="import-btn" class="small" type="button">📂 Backup laden</button>
+      <input id="import-file" type="file" accept="application/json,.json" style="display:none">
+    </span>
+  </section>
+</div>
+
+<script>
+(function () {
+'use strict';
+var $ = function (s) { return document.querySelector(s); };
+var STORAGE_KEYS = ['loc', 'magisterUrl', 'magSchedule', 'autoDay19', 'manualStations2', 'links2', 'busMode', 'activeLink', 'busFilter'];
+
+var store = {
+  get: function (k, d) {
+    try {
+      var v = localStorage.getItem(k);
+      if (v === null) return d;
+      var p = JSON.parse(v);
+      return p === null ? d : p;
+    } catch (e) { return d; }
+  },
+  set: function (k, v) {
+    try {
+      localStorage.setItem(k, JSON.stringify(v));
+      var st = $('#save-status');
+      if (st) st.textContent = 'Automatisch opgeslagen om ' + hm(new Date());
+    } catch (e) {}
+  }
+};
+function el(tag, props) {
+  var n = document.createElement(tag);
+  if (props) Object.keys(props).forEach(function (k) {
+    var v = props[k];
+    if (k === 'class') n.className = v;
+    else if (k.indexOf('on') === 0) n.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) n.setAttribute(k, v === true ? '' : v);
+  });
+  for (var i = 2; i < arguments.length; i++) {
+    [].concat(arguments[i]).forEach(function (kid) {
+      if (kid == null || kid === false) return;
+      n.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+    });
+  }
+  return n;
+}
+function pad(n) { return String(n).padStart(2, '0'); }
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+function hm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function r0(x) { return Math.round(Number(x) || 0); }
+function addMinutes(hhmm, mins) {
+  var p = String(hhmm || '00:00').split(':');
+  var total = (((+p[0] || 0) * 60 + (+p[1] || 0) + (+mins || 0)) % 1440 + 1440) % 1440;
+  return pad(Math.floor(total / 60)) + ':' + pad(total % 60);
+}
+function toMinutes(hhmm) {
+  var p = String(hhmm || '00:00').split(':');
+  return (+p[0] || 0) * 60 + (+p[1] || 0);
+}
+function why(e) {
+  if (e && e.name === 'AbortError') return 'time-out';
+  if (e && e.name === 'TypeError') return 'verbinding geblokkeerd of mislukt';
+  return (e && e.message) || String(e);
+}
+function getJson(url) {
+  var c = new AbortController();
+  var t = setTimeout(function () { c.abort(); }, 12000);
+  return fetch(url, { signal: c.signal }).then(function (r) {
+    clearTimeout(t);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }, function (e) { clearTimeout(t); throw e; });
+}
+
+/* Backup exporteren & importeren */
+$('#export-btn').addEventListener('click', function () {
+  var data = {};
+  STORAGE_KEYS.forEach(function (k) {
+    try { var raw = localStorage.getItem(k); if (raw !== null) data[k] = JSON.parse(raw); } catch (e) {}
+  });
+  var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'dashboard-backup.json';
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  $('#save-status').textContent = 'Backup gedownload (dashboard-backup.json)';
+});
+$('#import-btn').addEventListener('click', function () { $('#import-file').click(); });
+$('#import-file').addEventListener('change', function () {
+  var file = this.files && this.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    try {
+      var data = JSON.parse(reader.result);
+      if (!data || typeof data !== 'object') throw new Error('invalid');
+      STORAGE_KEYS.forEach(function (k) {
+        if (Object.prototype.hasOwnProperty.call(data, k)) {
+          localStorage.setItem(k, JSON.stringify(data[k]));
+        }
+      });
+      location.reload();
+    } catch (e) {
+      alert('Dat is geen geldig backup-bestand.');
+    }
+  };
+  reader.readAsText(file);
+  this.value = '';
+});
+
+/* Klok */
+function tick() {
+  var n = new Date();
+  $('#time').textContent = n.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  $('#date').textContent = n.toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+tick(); setInterval(tick, 1000);
+
+/* Weer */
+var WMO = {
+  0: ['☀️', 'Helder'], 1: ['🌤️', 'Overwegend helder'], 2: ['⛅', 'Half bewolkt'], 3: ['☁️', 'Bewolkt'],
+  45: ['🌫️', 'Mist'], 48: ['🌫️', 'Rijpmist'], 51: ['🌦️', 'Lichte motregen'], 53: ['🌦️', 'Motregen'], 55: ['🌧️', 'Zware motregen'],
+  61: ['🌦️', 'Lichte regen'], 63: ['🌧️', 'Regen'], 65: ['🌧️', 'Zware regen'], 71: ['🌨️', 'Sneeuw'],
+  80: ['🌦️', 'Buien'], 81: ['🌧️', 'Buien'], 82: ['⛈️', 'Zware buien'], 95: ['⛈️', 'Onweer']
+};
+function wmo(c) { return WMO[c] || ['❔', 'Onbekend']; }
+function weatherUrl(lat, lon) {
+  return 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
+    '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation' +
+    '&hourly=temperature_2m,precipitation_probability,weather_code' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto&forecast_days=3';
+}
+function getClothingAdvice(d, idx) {
+  var c = d.current || {};
+  var feels = Number(c.apparent_temperature);
+  if (isNaN(feels)) feels = Number(c.temperature_2m) || 12;
+  var wind = Number(c.wind_speed_10m) || 0;
+  var code = Number(c.weather_code) || 0;
+  var precip = Number(c.precipitation) || 0;
+  var probs = (d.hourly && d.hourly.precipitation_probability) || [];
+  var rainNow = precip > 0 || [51, 53, 55, 61, 63, 65, 80, 81, 82, 95].indexOf(code) !== -1;
+  var maxProb = 0;
+  for (var i = idx; i < Math.min(idx + 6, probs.length); i++) {
+    var p = Number(probs[i]) || 0;
+    if (p > maxProb) maxProb = p;
+  }
+  var wet = rainNow || maxProb >= 40;
+
+  var jas = 'Nee';
+  if (feels <= 6) jas = 'Ja (winterjas)';
+  else if (feels <= 13) jas = wet ? 'Ja (regenjas)' : 'Ja';
+  else if (feels <= 18 || wind >= 25) jas = wet ? 'Ja (regenjas)' : 'Licht jasje';
+  else if (wet) jas = 'Regenjas';
+
+  var extra = 'Nee';
+  if (feels <= 3) extra = 'Ja (muts/sjaal)';
+  else if (feels <= 10) extra = 'Ja (warme trui)';
+  else if (feels <= 15 && wind >= 20) extra = 'Ja (trui/vest)';
+
+  var paraplu = wet ? 'Ja (' + maxProb + '% kans)' : 'Nee';
+  return { jas: jas, extra: extra, paraplu: paraplu };
+}
+function renderWeather(loc, d) {
+  var c = d.current || {}, w = wmo(c.weather_code);
+  var hourly = d.hourly || {}, hTimes = hourly.time || [];
+  var daily = d.daily || {}, dTimes = daily.time || [];
+  var nowH = String(c.time || '').slice(0, 13);
+  var idx = hTimes.findIndex(function (t) { return String(t).slice(0, 13) >= nowH; });
+  if (idx < 0) idx = 0;
+  var adv = getClothingAdvice(d, idx);
+
+  var hours = [];
+  for (var i = idx; i < Math.min(idx + 6, hTimes.length); i++) {
+    var prob = (hourly.precipitation_probability && hourly.precipitation_probability[i] != null) ? hourly.precipitation_probability[i] + '%' : '–';
+    hours.push(el('div', { class: 'hour' },
+      el('div', { class: 'small muted' }, String(hTimes[i]).slice(11, 16)),
+      el('div', null, wmo((hourly.weather_code || [])[i])[0]),
+      el('strong', null, r0((hourly.temperature_2m || [])[i]) + '°'),
+      el('div', { class: 'small muted' }, prob)));
+  }
+  var rows = dTimes.slice(0, 3).map(function (t, i) {
+    var name = i === 0 ? 'Vandaag' : cap(new Date(t + 'T12:00').toLocaleDateString('nl-NL', { weekday: 'short' }));
+    return el('tr', null,
+      el('td', null, name),
+      el('td', null, wmo((daily.weather_code || [])[i])[0]),
+      el('td', null, r0((daily.temperature_2m_max || [])[i]) + '° / ' + r0((daily.temperature_2m_min || [])[i]) + '°'),
+      el('td', { class: 'muted small' }, ((daily.precipitation_sum || [])[i] != null ? (daily.precipitation_sum || [])[i] : 0) + ' mm'));
+  });
+  $('#weather-body').replaceChildren(
+    el('div', { class: 'weather-top' },
+      el('div', { class: 'now' },
+        el('div', { class: 'emoji' }, w[0]),
+        el('div', null,
+          el('div', { class: 'big' }, r0(c.temperature_2m) + '°C'),
+          el('div', { class: 'small' }, w[1]),
+          el('div', { class: 'small muted' }, '📍 ' + loc.name + ' · gevoel ' + r0(c.apparent_temperature) + '° · ' + r0(c.wind_speed_10m) + ' km/u'))),
+      el('table', { class: 'days' }, el('tbody', null, rows))),
+    el('div', { class: 'advice-grid' },
+      el('div', { class: 'advice-item' }, el('span', { class: 'ico' }, '🧥'), el('div', null, el('div', { class: 'lbl' }, 'Jas'), el('div', { class: 'val' }, adv.jas))),
+      el('div', { class: 'advice-item' }, el('span', { class: 'ico' }, '🧣'), el('div', null, el('div', { class: 'lbl' }, 'Extra kleding'), el('div', { class: 'val' }, adv.extra))),
+      el('div', { class: 'advice-item' }, el('span', { class: 'ico' }, '☂️'), el('div', null, el('div', { class: 'lbl' }, 'Paraplu'), el('div', { class: 'val' }, adv.paraplu)))),
+    el('div', { class: 'hours' }, hours));
+}
+function loadWeather(loc) {
+  store.set('loc', loc);
+  $('#weather-body').replaceChildren(el('p', { class: 'muted small', style: 'margin:0' }, 'Weer laden…'));
+  return getJson(weatherUrl(loc.lat, loc.lon)).then(function (d) { renderWeather(loc, d); })
+    .catch(function (e) { $('#weather-body').replaceChildren(el('p', { class: 'err small', style: 'margin:0' }, 'Weer laden mislukt: ' + why(e))); });
+}
+$('#w-loc').addEventListener('click', function () {
+  if (!navigator.geolocation) { $('#weather-body').replaceChildren(el('p', { class: 'err small', style: 'margin:0' }, 'Geen locatie-ondersteuning.')); return; }
+  $('#weather-body').replaceChildren(el('p', { class: 'muted small', style: 'margin:0' }, 'Locatie opvragen…'));
+  navigator.geolocation.getCurrentPosition(function (p) {
+    loadWeather({ lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3), name: 'Jouw locatie' });
+  }, function () {
+    $('#weather-body').replaceChildren(el('p', { class: 'err small', style: 'margin:0' }, 'Locatie niet beschikbaar.'));
+  }, { timeout: 10000, maximumAge: 600000 });
+});
+
+/* Magister + automatische dagwissel om 19:00 */
+function magUrl() { return store.get('magisterUrl', 'https://accounts.magister.net'); }
+$('#magister').href = magUrl();
+$('#magister-set').addEventListener('click', function () {
+  var v = prompt('Magister-adres van je school (bijv. https://jouwschool.magister.net).', magUrl());
+  if (!v) return;
+  try {
+    var u = new URL(v.trim());
+    if (u.protocol !== 'https:' || !/(^|\.)magister\.net$/.test(u.hostname)) throw new Error('x');
+    store.set('magisterUrl', u.origin);
+    $('#magister').href = u.origin;
+  } catch (e) { alert('Dat is geen geldig magister.net-adres.'); }
+});
+
+var DAYS = [
+  { key: 'ma', label: 'Ma' }, { key: 'di', label: 'Di' }, { key: 'wo', label: 'Wo' },
+  { key: 'do', label: 'Do' }, { key: 'vr', label: 'Vr' }
+];
+var autoDay = !!store.get('autoDay19', true);
+$('#auto-day').checked = autoDay;
+
+function getAutoSchoolDay(now) {
+  var d = now.getDay();
+  var h = now.getHours();
+  if (d === 0 || d === 6) return { key: 'ma', isTomorrow: false, note: 'Weekend → maandag' };
+  if (autoDay && h >= 19) {
+    if (d === 5) return { key: 'ma', isTomorrow: true, note: 'Na 19:00 → maandag' };
+    return { key: DAYS[d].key, isTomorrow: true, note: 'Na 19:00 → ' + DAYS[d].label };
+  }
+  return { key: DAYS[d - 1].key, isTomorrow: false, note: 'Vandaag' };
+}
+
+var manualOverride = false;
+var lastAutoKey = getAutoSchoolDay(new Date()).key;
+var activeDay = lastAutoKey;
+var schedule = store.get('magSchedule', { ma: [], di: [], wo: [], do: [], vr: [] });
+if (!schedule || typeof schedule !== 'object') schedule = { ma: [], di: [], wo: [], do: [], vr: [] };
+DAYS.forEach(function (d) { if (!Array.isArray(schedule[d.key])) schedule[d.key] = []; });
+
+$('#auto-day').addEventListener('change', function () {
+  autoDay = this.checked;
+  store.set('autoDay19', autoDay);
+  manualOverride = false;
+  var info = getAutoSchoolDay(new Date());
+  activeDay = info.key;
+  lastAutoKey = info.key;
+  renderSchedule();
+});
+
+$('#s-dur-preset').addEventListener('change', function () {
+  var isCustom = this.value === 'custom';
+  $('#s-dur-custom').style.display = isCustom ? '' : 'none';
+  if (isCustom) $('#s-dur-custom').focus();
+});
+
+function renderSchedule() {
+  var now = new Date();
+  var info = getAutoSchoolDay(now);
+  var tabs = $('#day-tabs');
+  tabs.replaceChildren.apply(tabs, DAYS.map(function (d) {
+    return el('button', {
+      type: 'button',
+      class: 'chip' + (d.key === activeDay ? ' on' : ''),
+      onclick: function () {
+        activeDay = d.key;
+        manualOverride = (d.key !== info.key);
+        renderSchedule();
+      }
+    }, d.label);
+  }));
+  $('#day-status').textContent = manualOverride ? 'Handmatig gekozen' : (autoDay ? info.note : 'Vandaag');
+
+  var list = (schedule[activeDay] || []).slice().sort(function (a, b) { return String(a.start).localeCompare(String(b.start)); });
+  var box = $('#sched-list');
+  if (!list.length) {
+    var dObj = DAYS.find(function (d) { return d.key === activeDay; });
+    box.replaceChildren(el('p', { class: 'muted small', style: 'margin:6px 0' }, 'Geen vakken ingevuld voor ' + (dObj ? dObj.label : activeDay) + '.'));
+    return;
+  }
+  var todayJs = now.getDay();
+  var nowMin = now.getHours() * 60 + now.getMinutes();
+  var isToday = (todayJs >= 1 && todayJs <= 5) && DAYS[todayJs - 1].key === activeDay;
+  box.replaceChildren(el('table', { class: 'sched-table' },
+    el('thead', null, el('tr', null, el('th', null, 'Tijd'), el('th', null, 'Vak'), el('th', null, 'Lokaal'), el('th', null, 'Duur'), el('th', null, ''))),
+    el('tbody', null, list.map(function (item) {
+      var startM = toMinutes(item.start), endM = startM + Number(item.duration || 0);
+      var isCurrent = isToday && nowMin >= startM && nowMin < endM;
+      return el('tr', { class: isCurrent ? 'current-lesson' : '' },
+        el('td', { style: 'white-space:nowrap' }, el('strong', null, item.start), el('span', { class: 'muted small' }, '–' + addMinutes(item.start, item.duration))),
+        el('td', null, item.subject),
+        el('td', null, el('span', { class: 'badge' }, item.room)),
+        el('td', { class: 'dur-pill' }, item.duration + 'm'),
+        el('td', { style: 'text-align:right' }, el('button', {
+          type: 'button', class: 'x', title: 'Verwijderen', 'aria-label': 'Verwijder ' + item.subject,
+          onclick: function () {
+            schedule[activeDay] = schedule[activeDay].filter(function (x) { return x.id !== item.id; });
+            store.set('magSchedule', schedule);
+            renderSchedule();
+          }
+        }, '×')));
+    }))));
+}
+$('#sched-form').addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  var subject = $('#s-subject').value.trim(), room = $('#s-room').value.trim(), start = $('#s-start').value;
+  var preset = $('#s-dur-preset').value;
+  var duration = preset === 'custom' ? parseInt($('#s-dur-custom').value, 10) : parseInt(preset, 10);
+  if (!subject || !room || !start || !duration || duration < 1) return;
+  schedule[activeDay].push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), subject: subject, room: room, start: start, duration: duration });
+  store.set('magSchedule', schedule);
+  $('#s-start').value = addMinutes(start, duration);
+  $('#s-subject').value = ''; $('#s-room').value = ''; $('#s-subject').focus();
+  renderSchedule();
+});
+
+/* Bus: 2 stations naast elkaar + eigen tijden per dag + live OVapi (Dordrecht CS & Heinenoord Busstation) */
+var ALL_DAYS = [
+  { key: 'ma', label: 'Ma', js: 1 }, { key: 'di', label: 'Di', js: 2 }, { key: 'wo', label: 'Wo', js: 3 },
+  { key: 'do', label: 'Do', js: 4 }, { key: 'vr', label: 'Vr', js: 5 }, { key: 'za', label: 'Za', js: 6 },
+  { key: 'zo', label: 'Zo', js: 0 }
+];
+function emptyDays() { return { ma: '', di: '', wo: '', do: '', vr: '', za: '', zo: '' }; }
+function jsDayToKey(js) { var f = ALL_DAYS.find(function (d) { return d.js === js; }); return f ? f.key : 'ma'; }
+
+var stations = store.get('manualStations2', null);
+if (!Array.isArray(stations) || stations.length < 2) {
+  stations = [
+    { stop: "'s-Gravendeel, Maasdamseweg", line: '166', dest: 'Dordrecht CS', days: emptyDays(), editDay: jsDayToKey(new Date().getDay()) },
+    { stop: 'Maasdamseweg (terug)', line: '166', dest: 'Heinenoord Busstation', days: emptyDays(), editDay: jsDayToKey(new Date().getDay()) }
+  ];
+  store.set('manualStations2', stations);
+}
+stations.forEach(function (st) {
+  if (!st || typeof st !== 'object') return;
+  if (!st.days || typeof st.days !== 'object') st.days = emptyDays();
+  ALL_DAYS.forEach(function (d) { if (typeof st.days[d.key] !== 'string') st.days[d.key] = ''; });
+  if (!st.editDay) st.editDay = jsDayToKey(new Date().getDay());
+});
+
+function parseTimes(str) {
+  var seen = {}, out = [], m, re = /(?:^|[^\d])([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)/g;
+  while ((m = re.exec(str || ''))) { var t = pad(+m[1]) + ':' + m[2]; if (!seen[t]) { seen[t] = 1; out.push(t); } }
+  return out.sort();
+}
+function nextManualFor(st) {
+  var now = new Date(), out = [];
+  for (var off = 0; off < 7 && out.length < 4; off++) {
+    var base = new Date(now.getFullYear(), now.getMonth(), now.getDate() + off);
+    var dayObj = ALL_DAYS.find(function (d) { return d.js === base.getDay(); });
+    var k = dayObj ? dayObj.key : 'ma';
+    parseTimes(st.days[k]).forEach(function (t) {
+      if (out.length >= 4) return;
+      var p = t.split(':');
+      var d = new Date(base.getFullYear(), base.getMonth(), base.getDate(), +p[0], +p[1], 0, 0);
+      if (d.getTime() >= now.getTime()) out.push({ d: d, off: off, dayLabel: dayObj ? dayObj.label : '' });
+    });
+  }
+  return out;
+}
+function renderStationDeps(idx) {
+  var box = $('#st-deps-' + idx); if (!box) return;
+  var st = stations[idx], list = nextManualFor(st), now = Date.now();
+  if (!list.length) {
+    box.replaceChildren(el('p', { class: 'muted small', style: 'margin:6px 0' }, 'Geen tijden ingevuld.'));
+    return;
+  }
+  var allTodayDone = list.every(function (x) { return x.off > 0; });
+  box.replaceChildren(
+    allTodayDone ? el('p', { class: 'muted small', style: 'margin:0 0 4px' }, 'Vandaag klaar — volgende dag:') : null,
+    el('table', { class: 'dep' },
+      el('thead', null, el('tr', null, el('th', null, 'Lijn'), el('th', null, 'Richting'), el('th', null, 'Vertrek'), el('th', null, 'Over'))),
+      el('tbody', null, list.map(function (x) {
+        var mins = Math.max(0, Math.round((x.d - now) / 60000));
+        var over = mins === 0 ? 'nu' : mins < 60 ? mins + ' min' : Math.floor(mins / 60) + 'u' + (mins % 60 ? (mins % 60) + 'm' : '');
+        var tag = x.off === 1 ? ' morgen' : (x.off > 1 ? ' ' + x.dayLabel : '');
+        return el('tr', null,
+          el('td', null, el('span', { class: 'line' }, st.line || '–')),
+          el('td', null, st.dest || '–'),
+          el('td', null, el('strong', null, hm(x.d)), tag ? el('span', { class: 'muted small' }, tag) : ''),
+          el('td', { class: 'muted' }, over));
+      })))
+  );
+}
+function buildManualGrid(body) {
+  var grid = el('div', { class: 'bus-grid' });
+  stations.slice(0, 2).forEach(function (st, idx) {
+    var headTitle = el('span', null, '🚏 ' + (st.stop || ('Station ' + (idx + 1))));
+    var depsWrap = el('div', { id: 'st-deps-' + idx });
+    var dayChips = el('div', { class: 'chips', style: 'margin:4px 0' });
+    var ta = el('textarea', { rows: 3, placeholder: '06:10 06:40 07:10 …' });
+    var countEl = el('div', { class: 'small muted', style: 'margin-top:4px' });
+
+    function updateEditorDay() {
+      dayChips.replaceChildren.apply(dayChips, ALL_DAYS.map(function (d) {
+        return el('button', {
+          type: 'button', class: 'chip' + (st.editDay === d.key ? ' on' : ''),
+          onclick: function () { st.editDay = d.key; store.set('manualStations2', stations); updateEditorDay(); }
+        }, d.label);
+      }));
+      ta.value = st.days[st.editDay] || '';
+      var dObj = ALL_DAYS.find(function (d) { return d.key === st.editDay; });
+      countEl.textContent = (dObj ? dObj.label : st.editDay) + ': ' + parseTimes(ta.value).length + ' tijden';
+    }
+    function saveMeta() {
+      st.stop = stopIn.value.trim() || ('Station ' + (idx + 1));
+      st.line = lineIn.value.trim();
+      st.dest = destIn.value.trim();
+      headTitle.textContent = '🚏 ' + st.stop;
+      store.set('manualStations2', stations);
+      renderStationDeps(idx);
+    }
+    ta.addEventListener('input', function () {
+      st.days[st.editDay] = ta.value;
+      store.set('manualStations2', stations);
+      var dObj = ALL_DAYS.find(function (d) { return d.key === st.editDay; });
+      countEl.textContent = (dObj ? dObj.label : st.editDay) + ': ' + parseTimes(ta.value).length + ' tijden';
+      renderStationDeps(idx);
+    });
+    var stopIn = el('input', { value: st.stop, placeholder: 'Halte / station', oninput: saveMeta });
+    var lineIn = el('input', { value: st.line, placeholder: 'Lijn', style: 'flex:0 1 65px', oninput: saveMeta });
+    var destIn = el('input', { value: st.dest, placeholder: 'Richting', oninput: saveMeta });
+    updateEditorDay();
+    grid.append(el('div', { class: 'station-box' },
+      el('h3', null, headTitle),
+      depsWrap,
+      el('details', { class: 'editor-box' },
+        el('summary', null, 'Tijden invullen'),
+        el('div', { class: 'row', style: 'margin-top:6px' }, stopIn, lineIn, destIn),
+        el('label', { class: 'l' }, 'Kies dag'),
+        dayChips, ta, countEl)));
+  });
+  body.replaceChildren(grid);
+  renderStationDeps(0);
+  renderStationDeps(1);
+}
+
+var links = store.get('links2', []);
+if (!Array.isArray(links)) links = [];
+var mode = store.get('busMode', 'manual');
+var activeLink = Math.min(+store.get('activeLink', 0) || 0, Math.max(links.length - 1, 0));
+var busData = null;
+var filter = store.get('busFilter', { line: '', dest: '' });
+if (!filter || typeof filter !== 'object') filter = { line: '', dest: '' };
+$('#f-line').value = filter.line || ''; $('#f-dest').value = filter.dest || '';
+
+function toDate(t) {
+  var p = String(t || '00:00').split(':'), d = new Date();
+  d.setHours(+p[0] || 0, +p[1] || 0, 0, 0);
+  if (d.getTime() < Date.now() - 10 * 60000) d.setDate(d.getDate() + 1);
+  return d;
+}
+function renderLiveBox(title, list, now) {
+  return el('div', { class: 'station-box' },
+    el('h3', null, title),
+    !list.length
+      ? el('p', { class: 'muted small', style: 'margin:6px 0' }, 'Geen komende vertrektijden.')
+      : el('table', { class: 'dep' },
+          el('thead', null, el('tr', null, el('th', null, 'Lijn'), el('th', null, 'Vertrek'), el('th', null, 'Over'))),
+          el('tbody', null, list.map(function (x) {
+            var mins = Math.max(0, Math.round((x.exp - now) / 60000));
+            return el('tr', null,
+              el('td', null, el('span', { class: 'line' }, x.r.line)),
+              el('td', null, el('strong', null, hm(x.exp)), x.delay > 0 ? el('span', { class: 'late small' }, ' +' + x.delay) : ''),
+              el('td', { class: 'muted' }, mins === 0 ? 'nu' : mins + ' min'));
+          }))));
+}
+function renderBus() {
+  var body = $('#l-body');
+  if (!busData) return;
+  var now = Date.now();
+  var allRows = (busData.departures || []).map(function (r) {
+    var exp = toDate(r.expected || r.planned);
+    var delay = r.expected ? Math.round((toDate(r.expected) - toDate(r.planned)) / 60000) : 0;
+    return { r: r, exp: exp, delay: delay };
+  }).filter(function (x) {
+    if (x.exp.getTime() < now) return false;
+    if (filter.line && String(x.r.line).toLowerCase() !== filter.line.toLowerCase()) return false;
+    if (filter.dest && String(x.r.dest || '').toLowerCase().indexOf(filter.dest.toLowerCase()) === -1) return false;
+    return true;
+  }).sort(function (a, b) { return a.exp - b.exp; });
+
+  var head = el('p', { class: 'muted small', style: 'margin:0 0 8px' }, '🚏 ' + (busData.stop || (links[activeLink] || {}).name || '') + ' · ' + hm(new Date(busData.fetched)));
+  var dordrecht = allRows.filter(function (x) { return String(x.r.dest || '').toLowerCase().indexOf('dordrecht') !== -1; }).slice(0, 4);
+  var heinenoord = allRows.filter(function (x) { return String(x.r.dest || '').toLowerCase().indexOf('heinenoord') !== -1; }).slice(0, 4);
+
+  body.replaceChildren(
+    head,
+    el('div', { class: 'bus-grid' },
+      renderLiveBox('➡️ Richting Dordrecht CS', dordrecht, now),
+      renderLiveBox('⬅️ Richting Heinenoord', heinenoord, now))
+  );
+}
+function loadBus() {
+  if (mode !== 'live') return Promise.resolve();
+  var l = links[activeLink], body = $('#l-body');
+  if (!l) { body.replaceChildren(el('p', { class: 'muted small' }, 'Nog geen halte.')); $('#l-open').style.display = 'none'; return Promise.resolve(); }
+  $('#l-open').href = 'https://v0.ovapi.nl/tpc/' + encodeURIComponent(l.tpcs);
+  $('#l-open').style.display = '';
+  return fetch('/api/bus?tpcs=' + encodeURIComponent(l.tpcs), { cache: 'no-store' }).then(function (r) {
+    return r.text().then(function (t) {
+      var j; try { j = JSON.parse(t); } catch (e) { j = null; }
+      if (!j) throw new Error('HTTP ' + r.status);
+      if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+      return j;
+    });
+  }).then(function (j) { j.fetched = Date.now(); busData = j; renderBus(); })
+    .catch(function (e) {
+      busData = null;
+      body.replaceChildren(el('p', { class: 'err small' }, 'Live laden mislukt: ' + why(e)),
+        el('button', { type: 'button', class: 'primary small', onclick: function () { setMode('manual'); } }, 'Eigen tijden'));
+    });
+}
+function setMode(m, i) {
+  mode = m; store.set('busMode', m);
+  if (i != null) { activeLink = i; store.set('activeLink', i); }
+  renderLinks();
+}
+function renderLinks() {
+  var c = $('#l-chips');
+  var kids = [el('button', { class: 'chip' + (mode === 'manual' ? ' on' : ''), type: 'button', onclick: function () { setMode('manual'); } }, '📋 Eigen tijden')];
+  links.forEach(function (l, i) {
+    kids.push(el('span', null,
+      el('button', { class: 'chip' + (mode === 'live' && i === activeLink ? ' on' : ''), type: 'button', onclick: function () { setMode('live', i); } }, l.name),
+      el('button', { class: 'x', type: 'button', onclick: function () {
+        links.splice(i, 1); store.set('links2', links);
+        activeLink = Math.min(activeLink, Math.max(links.length - 1, 0)); store.set('activeLink', activeLink);
+        if (!links.length) mode = 'manual';
+        renderLinks();
+      } }, '×')));
+  });
+  c.replaceChildren.apply(c, kids);
+  if (mode === 'manual') {
+    $('#f-row').style.display = 'none';
+    $('#l-open').style.display = 'none';
+    $('#l-note').textContent = '2 stations · schuift door naar volgende 4 & volgende dag';
+    buildManualGrid($('#l-body'));
+    return;
+  }
+  $('#f-row').style.display = '';
+  $('#l-note').textContent = 'OVapi via /api/bus · 2 richtingen · elke 30s ververst';
+  $('#l-body').replaceChildren(el('p', { class: 'muted small' }, 'Laden…'));
+  loadBus();
+}
+$('#l-form').addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  var tpcs = $('#l-tpcs').value.replace(/\s+/g, '').trim();
+  if (!/^[0-9,]+$/.test(tpcs)) {
+    alert('Vul geldige TPC-nummers in, gescheiden door een komma (bijv. 52580101,52580102).');
+    return;
+  }
+  links.push({ tpcs: tpcs, name: $('#l-name').value.trim() || ('OVapi ' + tpcs) });
+  store.set('links2', links);
+  activeLink = links.length - 1; store.set('activeLink', activeLink); mode = 'live'; store.set('busMode', 'live');
+  $('#l-tpcs').value = ''; $('#l-name').value = '';
+  renderLinks();
+});
+function onFilter() { filter = { line: $('#f-line').value.trim(), dest: $('#f-dest').value.trim() }; store.set('busFilter', filter); renderBus(); }
+$('#f-line').addEventListener('input', onFilter); $('#f-dest').addEventListener('input', onFilter);
+$('#l-reload').addEventListener('click', function () {
+  if (mode === 'manual') { renderStationDeps(0); renderStationDeps(1); } else loadBus();
+});
+
+setInterval(function () { if (mode === 'live' && !document.hidden) loadBus(); }, 30000);
+setInterval(function () {
+  var info = getAutoSchoolDay(new Date());
+  if (autoDay && !manualOverride && info.key !== lastAutoKey) {
+    activeDay = info.key;
+  }
+  lastAutoKey = info.key;
+  if (mode === 'manual') { renderStationDeps(0); renderStationDeps(1); } else renderBus();
+  renderSchedule();
+}, 15000);
+
+var savedLoc = store.get('loc', { lat: 51.781, lon: 4.614, name: "'s-Gravendeel" });
+loadWeather(savedLoc);
+renderSchedule();
+renderLinks();
+})();
+</script>
+</body>
+</html>
