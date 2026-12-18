@@ -1,18 +1,29 @@
 export default async function handler(req, res) {
+  if (req.query?.test === '1') {
+    return res.status(200).json({ ok: true, source: 'vercel-api-bus' });
+  }
+
   const tpcs = String(req.query?.tpcs || '').trim();
   if (!/^[0-9,]+$/.test(tpcs)) {
     return res.status(400).json({
-      error: 'Geef tpcs op, bijv. /api/bus?tpcs=52580101,52580102'
+      error: 'Geef tpcs op, bijv. /api/bus?tpcs=CODE1,CODE2'
     });
   }
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+
   try {
     const upstream = await fetch(`https://v0.ovapi.nl/tpc/${tpcs}`, {
-      headers: { 'User-Agent': 'mijn-dashboard/1.0' }
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'mijn-dashboard/1.0',
+        'Accept': 'application/json'
+      }
     });
 
     if (!upstream.ok) {
-      return res.status(upstream.status).json({
+      return res.status(502).json({
         error: `OVapi HTTP ${upstream.status}`
       });
     }
@@ -50,8 +61,14 @@ export default async function handler(req, res) {
       departures
     });
   } catch (err) {
-    return res.status(500).json({
-      error: err && err.message ? err.message : 'Ophalen mislukt'
+    const reason = err?.name === 'AbortError'
+      ? 'OVapi reageerde te laat (time-out)'
+      : (err?.cause?.code || err?.message || 'fetch failed');
+
+    return res.status(502).json({
+      error: `OVapi bereikbaarheidsfout: ${reason}`
     });
+  } finally {
+    clearTimeout(timer);
   }
 }
